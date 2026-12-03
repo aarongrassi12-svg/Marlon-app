@@ -13,8 +13,6 @@
     header { padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--dark); display: flex; justify-content: space-between; align-items: center; }
     header h1 { margin: 0; font-size: 1rem; letter-spacing: 1px; }
     .badge { font-size: 0.72rem; padding: 5px 8px; border: 1px solid var(--green); border-radius: 4px; color: var(--cyan); background: #071507; font-weight: bold; }
-    #url-box { display: none; padding: 8px 10px; background: #121f0a; border-bottom: 1px solid var(--yellow); gap: 6px; }
-    #url-box.open { display: flex; }
     #face-box { text-align: center; padding: 8px; background: #071007; border-bottom: 1px solid #0f290f; font-weight: bold; font-size: 0.95rem; color: var(--cyan); letter-spacing: 1px; }
     #arduino-bar { display: flex; gap: 5px; padding: 6px 8px; background: #060f06; border-bottom: 1px solid #0f290f; overflow-x: auto; justify-content: space-between; }
     .cmd-btn { padding: 6px 8px; font-size: 0.72rem; border: 1px solid var(--dark); background: #0b1c0b; color: var(--green); border-radius: 4px; white-space: nowrap; }
@@ -35,14 +33,10 @@
 </head>
 <body>
   <header>
-    <h1>MARLON OS v3.0</h1>
-    <button class="badge" onclick="toggleUrlBox()">🔗 LINK PC</button>
+    <h1>MARLON OS v3.1</h1>
+    <button class="badge" onclick="connettiAutomatico(true)">🔄 AUTO-SYNC</button>
   </header>
-  <div id="url-box">
-    <input type="text" id="url-input" placeholder="https://...trycloudflare.com" />
-    <button onclick="salvaUrl()">SALVA</button>
-  </div>
-  <div id="face-box">[ O  o  O ] PRONTO | OCCHI: --</div>
+  <div id="face-box">[ ?  _  ? ] RICERCA PC...</div>
   <div id="arduino-bar">
     <button class="cmd-btn" onclick="inviaCmd('G')">⬅️ Testa</button>
     <button class="cmd-btn" onclick="inviaCmd('C')">⬆️ Centro</button>
@@ -54,7 +48,6 @@
   <div id="mem-bar">
     <span id="mem-count">Memoria PC: --</span>
     <div>
-      <button class="link-btn" onclick="aggiornaStato()">Aggiorna</button> |
       <button class="link-btn" onclick="mostraMemoria()">Ricordi</button> |
       <button class="link-btn" onclick="cancellaMemoria()">Cancella</button>
     </div>
@@ -69,33 +62,11 @@
       navigator.serviceWorker.getRegistrations().then(regs => { for (let r of regs) r.unregister(); });
     }
 
+    let pcUrl = "";
     let memoria = [];
     const chatEl = document.getElementById("chat");
     const faceEl = document.getElementById("face-box");
     const micBtn = document.getElementById("mic-btn");
-    const urlBox = document.getElementById("url-box");
-    const urlInput = document.getElementById("url-input");
-
-    function getPcUrl() {
-      return (localStorage.getItem("marlon_pc_url") || "").replace(/\/$/, "");
-    }
-
-    function toggleUrlBox() {
-      urlInput.value = getPcUrl();
-      urlBox.classList.toggle("open");
-    }
-
-    function salvaUrl() {
-      const val = urlInput.value.trim().replace(/\/$/, "");
-      if (!val.startsWith("http")) {
-        aggiungiMessaggio("Incolla il link https://...trycloudflare.com che appare sul PC!", "sys");
-        return;
-      }
-      localStorage.setItem("marlon_pc_url", val);
-      urlBox.classList.remove("open");
-      aggiungiMessaggio("Collegato al PC e al Robot Arduino!", "sys");
-      aggiornaStato();
-    }
 
     function aggiungiMessaggio(testo, classe) {
       const div = document.createElement("div");
@@ -111,10 +82,9 @@
     }
 
     async function cancellaMemoria() {
-      const base = getPcUrl();
-      if (!base) return;
+      if (!pcUrl) return;
       try {
-        await fetch(base + "/mem/clear", { method: "POST" });
+        await fetch(pcUrl + "/mem/clear", { method: "POST" });
         memoria = [];
         document.getElementById("mem-count").innerText = "Memoria PC: 0";
         aggiungiMessaggio("Memoria condivisa svuotata!", "sys");
@@ -129,24 +99,33 @@
       window.speechSynthesis.speak(u);
     }
 
-    async function aggiornaStato() {
-      const base = getPcUrl();
-      if (!base) return;
+    async function connettiAutomatico(mostraAvviso = false) {
+      faceEl.innerText = "[ ?  _  ? ] CERCO IL PC...";
       try {
-        const res = await fetch(base + "/status");
-        const data = await res.json();
+        const resTunnel = await fetch("./tunnel.json?t=" + Date.now());
+        if (!resTunnel.ok) throw new Error("tunnel.json non ancora pronto");
+        const datiTunnel = await resTunnel.json();
+        pcUrl = (datiTunnel.url || "").replace(/\/$/, "");
+        if (!pcUrl) throw new Error("URL vuoto");
+
+        const resStato = await fetch(pcUrl + "/status");
+        const data = await resStato.json();
         memoria = data.memoria || [];
         document.getElementById("mem-count").innerText = "Memoria PC: " + memoria.length;
         faceEl.innerText = "[ O  o  O ] ONLINE | OCCHI: " + (data.occhi || "LIBERO");
+        if (mostraAvviso) aggiungiMessaggio("Connesso automaticamente al PC e ad Arduino!", "sys");
+        return true;
       } catch (e) {
         faceEl.innerText = "[ X  _  X ] PC OFFLINE";
+        if (mostraAvviso) aggiungiMessaggio("PC non ancora online: avvia 'Avvia Robot' sul PC e riprova!", "sys");
+        return false;
       }
     }
     async function inviaCmd(cmd) {
-      const base = getPcUrl();
-      if (!base) { urlBox.classList.add("open"); return aggiungiMessaggio("Inserisci prima il Link PC in alto!", "sys"); }
+      if (!pcUrl) await connettiAutomatico(false);
+      if (!pcUrl) return aggiungiMessaggio("PC offline: avvia 'Avvia Robot' sul computer.", "sys");
       try {
-        const res = await fetch(base + "/cmd", {
+        const res = await fetch(pcUrl + "/cmd", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cmd: cmd })
@@ -154,21 +133,20 @@
         const data = await res.json();
         faceEl.innerText = "[ ^  O  ^ ] COMANDO OK | OCCHI: " + (data.occhi || "LIBERO");
       } catch (e) {
-        aggiungiMessaggio("Robot non raggiungibile: controlla il Link PC.", "sys");
+        await connettiAutomatico(false);
+        aggiungiMessaggio("Riconnessione in corso, riprova tra un attimo!", "sys");
       }
     }
 
     async function inviaDomanda(domanda) {
       if (!domanda.trim()) return;
-      const base = getPcUrl();
-      if (!base) {
-        urlBox.classList.add("open");
-        return aggiungiMessaggio("Incolla il link https://...trycloudflare.com del PC nella barra qui sopra!", "sys");
-      }
+      if (!pcUrl) await connettiAutomatico(false);
+      if (!pcUrl) return aggiungiMessaggio("PC offline: avvia 'Avvia Robot' sul computer.", "sys");
+
       aggiungiMessaggio(domanda, "user");
       faceEl.innerText = "[ ?  _  ? ] PENSO...";
       try {
-        const res = await fetch(base + "/chat", {
+        const res = await fetch(pcUrl + "/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ msg: domanda })
@@ -183,7 +161,7 @@
         parla(data.risposta);
       } catch (err) {
         faceEl.innerText = "[ X  _  X ] PC OFFLINE";
-        aggiungiMessaggio("PC spento o Link scaduto: aggiorna '🔗 LINK PC' in alto.", "sys");
+        aggiungiMessaggio("Connessione persa: tocca '🔄 AUTO-SYNC' in alto.", "sys");
       }
     }
 
@@ -199,7 +177,7 @@
       recognition = new SR();
       recognition.lang = "it-IT"; recognition.interimResults = false;
       recognition.onstart = () => { micBtn.classList.add("listening"); faceEl.innerText = "[ ((( ASCOLTO ))) ]"; };
-      recognition.onend = () => { micBtn.classList.remove("listening"); aggiornaStato(); };
+      recognition.onend = () => { micBtn.classList.remove("listening"); connettiAutomatico(false); };
       recognition.onresult = (e) => { inviaDomanda(e.results[0][0].transcript); };
     }
 
@@ -208,9 +186,8 @@
       try { recognition.start(); } catch (e) { recognition.stop(); }
     }
 
-    if (!getPcUrl()) urlBox.classList.add("open");
-    else aggiornaStato();
-    aggiungiMessaggio("Marlon OS v3.0 pronto! Usa i tasti qui sopra per muovere il robot Arduino o parlami!", "bot");
+    connettiAutomatico(false);
+    aggiungiMessaggio("Marlon OS v3.1 Auto-Connect pronto! Connessione automatica al PC e ad Arduino in corso...", "bot");
   </script>
 </body>
 </html>
