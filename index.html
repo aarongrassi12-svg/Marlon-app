@@ -12,8 +12,10 @@
     body { margin: 0; background: var(--bg); color: var(--green); display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
     header { padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--dark); display: flex; justify-content: space-between; align-items: center; }
     header h1 { margin: 0; font-size: 1.05rem; letter-spacing: 1px; }
-    .badge { font-size: 0.75rem; padding: 4px 8px; border: 1px solid var(--green); border-radius: 4px; color: var(--cyan); background: #071507; cursor: pointer; }
-    #face-box { text-align: center; padding: 10px; background: #071007; border-bottom: 1px solid #0f290f; font-weight: bold; font-size: 1.1rem; color: var(--cyan); letter-spacing: 2px; }
+    .badge { font-size: 0.75rem; padding: 6px 10px; border: 1px solid var(--green); border-radius: 4px; color: var(--cyan); background: #071507; font-weight: bold; }
+    #key-box { display: none; padding: 10px; background: #121f0a; border-bottom: 1px solid var(--yellow); gap: 6px; }
+    #key-box.open { display: flex; }
+    #face-box { text-align: center; padding: 10px; background: #071007; border-bottom: 1px solid #0f290f; font-weight: bold; font-size: 1.05rem; color: var(--cyan); letter-spacing: 2px; }
     #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     .msg { padding: 10px 12px; border-radius: 8px; max-width: 85%; line-height: 1.4; font-size: 0.95rem; word-wrap: break-word; }
     .user { align-self: flex-end; background: #002b36; color: var(--cyan); border: 1px solid #006064; }
@@ -26,14 +28,18 @@
     #mic-btn.listening { background: var(--red); color: #fff; border-color: var(--red); animation: pulse 1s infinite; }
     @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
     #mem-bar { padding: 6px 14px; background: #030703; border-top: 1px solid #0f290f; display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--dark); }
-    .link-btn { background: none; border: none; color: var(--yellow); text-decoration: underline; padding: 0; font-size: 0.75rem; cursor: pointer; }
+    .link-btn { background: none; border: none; color: var(--yellow); text-decoration: underline; padding: 0; font-size: 0.75rem; }
   </style>
 </head>
 <body>
   <header>
-    <h1>MARLON OS v2.2</h1>
-    <button class="badge" onclick="impostaChiave()">🔑 API KEY</button>
+    <h1>MARLON OS v2.3</h1>
+    <button class="badge" onclick="toggleKeyBox()">🔑 API KEY</button>
   </header>
+  <div id="key-box">
+    <input type="text" id="key-input" placeholder="Incolla chiave gsk_..." />
+    <button onclick="salvaChiave()">SALVA</button>
+  </div>
   <div id="face-box">[ O  o  O ] PRONTO</div>
   <div id="chat"></div>
   <div id="mem-bar">
@@ -48,7 +54,6 @@
     <input type="text" id="text-input" placeholder="Scrivi o parla a Marlon..." onkeydown="if(event.key==='Enter') inviaTesto()" />
     <button onclick="inviaTesto()">INVIA</button>
   </div>
-
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
@@ -60,30 +65,37 @@
     const chatEl = document.getElementById("chat");
     const faceEl = document.getElementById("face-box");
     const micBtn = document.getElementById("mic-btn");
+    const keyBox = document.getElementById("key-box");
+    const keyInput = document.getElementById("key-input");
 
     function getApiKey() {
       return localStorage.getItem("marlon_groq_key") || "";
     }
 
-    function impostaChiave() {
-      const attuale = getApiKey();
-      const nuova = prompt("Incolla qui la tua chiave API Groq (inizia con gsk_...):", attuale);
-      if (nuova && nuova.trim().startsWith("gsk_")) {
-        localStorage.setItem("marlon_groq_key", nuova.trim());
-        aggiungiMessaggio("Chiave API salvata in modo sicuro sul telefono!", "sys");
-      } else if (nuova !== null) {
-        alert("Chiave non valida: deve iniziare con gsk_");
+    function toggleKeyBox() {
+      keyInput.value = getApiKey();
+      keyBox.classList.toggle("open");
+    }
+
+    function salvaChiave() {
+      const val = keyInput.value.trim();
+      if (!val.startsWith("gsk_")) {
+        aggiungiMessaggio("La chiave deve iniziare con gsk_...", "sys");
+        return;
       }
+      localStorage.setItem("marlon_groq_key", val);
+      keyBox.classList.remove("open");
+      aggiungiMessaggio("Chiave API salvata correttamente!", "sys");
     }
 
     function aggiornaContatoreMemoria() {
-      document.getElementById("mem-count").innerText = `Memoria: ${memoria.length} ricordi`;
+      document.getElementById("mem-count").innerText = "Memoria: " + memoria.length + " ricordi";
     }
     aggiornaContatoreMemoria();
 
     function aggiungiMessaggio(testo, classe) {
       const div = document.createElement("div");
-      div.className = `msg ${classe}`;
+      div.className = "msg " + classe;
       div.innerText = testo;
       chatEl.appendChild(div);
       chatEl.scrollTop = chatEl.scrollHeight;
@@ -120,7 +132,7 @@
       try {
         const res = await fetch("https://groq.com", {
           method: "POST",
-          headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: MODELLO,
             messages: [
@@ -135,7 +147,7 @@
           memoria.push(fatto);
           localStorage.setItem("memoria_marlon", JSON.stringify(memoria.slice(-40)));
           aggiornaContatoreMemoria();
-          aggiungiMessaggio(`[MEMORIA] Salvato: ${fatto}`, "sys");
+          aggiungiMessaggio("[MEMORIA] Salvato: " + fatto, "sys");
         }
       } catch (e) {}
     }
@@ -144,8 +156,9 @@
       if (!domanda.trim()) return;
       const key = getApiKey();
       if (!key) {
-        aggiungiMessaggio("Prima tocca '🔑 API KEY' in alto a destra e incolla la tua chiave Groq!", "sys");
-        return impostaChiave();
+        keyBox.classList.add("open");
+        aggiungiMessaggio("Incolla prima la chiave Groq nella barra gialla qui sopra e tocca SALVA!", "sys");
+        return;
       }
 
       aggiungiMessaggio(domanda, "user");
@@ -154,7 +167,7 @@
 
       const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
       const dataOggi = new Date().toLocaleDateString("it-IT");
-      const bloccoMem = memoria.length ? `\nMEMORIA PERMANENTE SU AARON: ${memoria.join("; ")}` : "";
+      const bloccoMem = memoria.length ? "\nMEMORIA PERMANENTE SU AARON: " + memoria.join("; ") : "";
 
       cronologia.push({ role: "user", content: domanda });
       if (cronologia.length > 8) cronologia = cronologia.slice(-8);
@@ -162,17 +175,17 @@
       try {
         const res = await fetch("https://groq.com", {
           method: "POST",
-          headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: MODELLO,
             messages: [
-              { role: "system", content: `Ti chiami Marlon e sei il robot personale di Aaron Grassi, ora sul suo telefono. Oggi è il ${dataOggi} e sono le ${ora}.${bloccoMem}\nRISPONDI SEMPRE E SOLO IN ITALIANO (mai in inglese!). Parla al maschile, chiama spesso Aaron per nome, usa massimo due frasi brevi e inizia SEMPRE con un solo tag tra [ARRABBIATO], [FELICE], [TRISTE], [CURIOSO] o [SERIO].` },
+              { role: "system", content: "Ti chiami Marlon e sei il robot personale di Aaron Grassi, ora sul suo telefono. Oggi è il " + dataOggi + " e sono le " + ora + "." + bloccoMem + "\nRISPONDI SEMPRE E SOLO IN ITALIANO (mai in inglese!). Parla al maschile, chiama spesso Aaron per nome, usa massimo due frasi brevi e inizia SEMPRE con un solo tag tra [ARRABBIATO], [FELICE], [TRISTE], [CURIOSO] o [SERIO]." },
               ...cronologia
             ]
           })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || "Errore API");
+        if (!res.ok) throw new Error(data.error ? data.error.message : "Errore API");
         let risposta = data.choices[0].message.content.replace(/\*/g, "");
         cronologia.push({ role: "assistant", content: risposta });
         const pulita = risposta.replace(/\[.*?\]/g, "").trim();
@@ -180,25 +193,7 @@
         parla(pulita);
       } catch (err) {
         faceEl.innerText = "[ X  _  X ] ERRORE API";
-        aggiungiMessaggio("Errore: " + err.message + " (controlla la chiave API in alto).", "sys");
-      }
-    }
-
-    function inviaTesto() {
-      const inp = document.getElementById("text-input");
-      const val = inp.value;
-      inp.value = "";
-      inviaDomanda(val);
-    }
-
-    let recognition = null;
-    if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      recognition = new SR();
-      recognition.lang = "it-IT";
-      } catch (err) {
-        faceEl.innerText = "[ X  _  X ] ERRORE API";
-        aggiungiMessaggio("Errore: " + err.message + " (controlla la chiave API in alto).", "sys");
+        aggiungiMessaggio("Errore: " + err.message, "sys");
       }
     }
 
@@ -221,11 +216,12 @@
     }
 
     function toggleMic() {
-      if (!recognition) return alert("Microfono vocale non supportato su questo browser.");
+      if (!recognition) return aggiungiMessaggio("Microfono vocale non supportato su questo browser.", "sys");
       try { recognition.start(); } catch (e) { recognition.stop(); }
     }
 
-    aggiungiMessaggio("Ciao Aaron Grassi! Tocca '🔑 API KEY' in alto per inserire la tua chiave Groq, poi scrivimi o parlami!", "bot");
+    if (!getApiKey()) keyBox.classList.add("open");
+    aggiungiMessaggio("Ciao Aaron Grassi! Incolla la chiave API nella barra qui sopra (solo la prima volta), poi scrivimi o parlami!", "bot");
   </script>
 </body>
 </html>
