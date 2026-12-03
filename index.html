@@ -33,7 +33,7 @@
 </head>
 <body>
   <header>
-    <h1>MARLON OS v2.4</h1>
+    <h1>MARLON OS v2.5</h1>
     <button class="badge" onclick="toggleKeyBox()">🔑 API KEY</button>
   </header>
   <div id="key-box">
@@ -55,11 +55,14 @@
     <button onclick="inviaTesto()">INVIA</button>
   </div>
   <script>
+    // Disinstalla eventuali vecchi Service Worker bloccati
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        for (let r of regs) r.unregister();
+      });
     }
 
-    const MODELLO = "openai/gpt-oss-20b";
+    const MODELLO = "llama-3.3-70b-versatile";
     let cronologia = [];
     let memoria = JSON.parse(localStorage.getItem("memoria_marlon") || "[]");
     const chatEl = document.getElementById("chat");
@@ -132,7 +135,7 @@
       try {
         const res = await fetch("https://groq.com", {
           method: "POST",
-          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json", "groq-dangerously-allow-browser": "true" },
+          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: MODELLO,
             messages: [
@@ -175,7 +178,7 @@
       try {
         const res = await fetch("https://groq.com", {
           method: "POST",
-          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json", "groq-dangerously-allow-browser": "true" },
+          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: MODELLO,
             messages: [
@@ -221,7 +224,7 @@
     }
 
     if (!getApiKey()) keyBox.classList.add("open");
-    aggiungiMessaggio("Ciao Aaron Grassi! Ora Marlon è pronto sul tuo telefono: scrivimi o parla!", "bot");
+    aggiungiMessaggio("Ciao Aaron Grassi! Ora Marlon v2.5 è pronto: scrivimi o parla!", "bot");
   </script>
 </body>
 </html>
