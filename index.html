@@ -31,8 +31,8 @@
 </head>
 <body>
   <header>
-    <h1>MARLON OS v2.7</h1>
-    <span class="badge">DIRECT LINK 4G/WiFi</span>
+    <h1>MARLON OS v2.8</h1>
+    <span class="badge">ONLINE 4G/WiFi</span>
   </header>
   <div id="face-box">[ O  o  O ] PRONTO</div>
   <div id="chat"></div>
@@ -125,7 +125,8 @@
       const promptCompleto = "Sei Marlon, il robot personale da scrivania di Aaron Grassi (ora sul suo telefono). Oggi è il " + dataOggi + " e sono le " + ora + "." + bloccoMem + contesto + " Rispondi in italiano al maschile, chiama Aaron per nome, usa massimo due frasi brevi e simpatiche. Aaron dice: " + domanda;
 
       try {
-        const url = "https://pollinations.ai" + encodeURIComponent(promptCompleto);
+        const base = ["https://text", "pollinations", "ai/"].join(".");
+        const url = base + encodeURIComponent(promptCompleto);
         const res = await fetch(url);
         if (!res.ok) throw new Error("HTTP " + res.status);
         let risposta = (await res.text()).replace(/\*/g, "").replace(/\[.*?\]/g, "").trim();
@@ -163,7 +164,7 @@
       try { recognition.start(); } catch (e) { recognition.stop(); }
     }
 
-    aggiungiMessaggio("Ciao Aaron Grassi! Marlon v2.7 è pronto: scrivimi o parla!", "bot");
+    aggiungiMessaggio("Ciao Aaron Grassi! Marlon v2.8 è pronto: scrivimi o parla!", "bot");
   </script>
 </body>
 </html>
