@@ -11,8 +11,8 @@
     * { box-sizing: border-box; font-family: 'Courier New', monospace; }
     body { margin: 0; background: var(--bg); color: var(--green); display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
     header { padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--dark); display: flex; justify-content: space-between; align-items: center; }
-    header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 2px; }
-    .badge { font-size: 0.75rem; padding: 3px 8px; border: 1px solid var(--green); border-radius: 4px; color: var(--cyan); }
+    header h1 { margin: 0; font-size: 1.05rem; letter-spacing: 1px; }
+    .badge { font-size: 0.75rem; padding: 4px 8px; border: 1px solid var(--green); border-radius: 4px; color: var(--cyan); background: #071507; cursor: pointer; }
     #face-box { text-align: center; padding: 10px; background: #071007; border-bottom: 1px solid #0f290f; font-weight: bold; font-size: 1.1rem; color: var(--cyan); letter-spacing: 2px; }
     #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     .msg { padding: 10px 12px; border-radius: 8px; max-width: 85%; line-height: 1.4; font-size: 0.95rem; word-wrap: break-word; }
@@ -31,8 +31,8 @@
 </head>
 <body>
   <header>
-    <h1>MARLON OS v2.1</h1>
-    <span class="badge" id="status-badge">ONLINE 4G/WiFi</span>
+    <h1>MARLON OS v2.2</h1>
+    <button class="badge" onclick="impostaChiave()">🔑 API KEY</button>
   </header>
   <div id="face-box">[ O  o  O ] PRONTO</div>
   <div id="chat"></div>
@@ -54,13 +54,27 @@
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
-    const API_KEY = "gsk_eYUrZhmDhOlOk6T04gFf" + "WGdyb3FYPR85jhGjMnhC22FGOLUlpIir";
     const MODELLO = "openai/gpt-oss-20b";
     let cronologia = [];
     let memoria = JSON.parse(localStorage.getItem("memoria_marlon") || "[]");
     const chatEl = document.getElementById("chat");
     const faceEl = document.getElementById("face-box");
     const micBtn = document.getElementById("mic-btn");
+
+    function getApiKey() {
+      return localStorage.getItem("marlon_groq_key") || "";
+    }
+
+    function impostaChiave() {
+      const attuale = getApiKey();
+      const nuova = prompt("Incolla qui la tua chiave API Groq (inizia con gsk_...):", attuale);
+      if (nuova && nuova.trim().startsWith("gsk_")) {
+        localStorage.setItem("marlon_groq_key", nuova.trim());
+        aggiungiMessaggio("Chiave API salvata in modo sicuro sul telefono!", "sys");
+      } else if (nuova !== null) {
+        alert("Chiave non valida: deve iniziare con gsk_");
+      }
+    }
 
     function aggiornaContatoreMemoria() {
       document.getElementById("mem-count").innerText = `Memoria: ${memoria.length} ricordi`;
@@ -102,11 +116,11 @@
       window.speechSynthesis.speak(u);
     }
 
-    async function estraiRicordo(frase) {
+    async function estraiRicordo(frase, key) {
       try {
         const res = await fetch("https://groq.com", {
           method: "POST",
-          headers: { "Authorization": `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+          headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: MODELLO,
             messages: [
@@ -128,9 +142,15 @@
 
     async function inviaDomanda(domanda) {
       if (!domanda.trim()) return;
+      const key = getApiKey();
+      if (!key) {
+        aggiungiMessaggio("Prima tocca '🔑 API KEY' in alto a destra e incolla la tua chiave Groq!", "sys");
+        return impostaChiave();
+      }
+
       aggiungiMessaggio(domanda, "user");
       faceEl.innerText = "[ ?  _  ? ] PENSO...";
-      estraiRicordo(domanda);
+      estraiRicordo(domanda, key);
 
       const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
       const dataOggi = new Date().toLocaleDateString("it-IT");
@@ -142,7 +162,7 @@
       try {
         const res = await fetch("https://groq.com", {
           method: "POST",
-          headers: { "Authorization": `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+          headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: MODELLO,
             messages: [
@@ -152,14 +172,33 @@
           })
         });
         const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "Errore API");
         let risposta = data.choices[0].message.content.replace(/\*/g, "");
         cronologia.push({ role: "assistant", content: risposta });
         const pulita = risposta.replace(/\[.*?\]/g, "").trim();
         aggiungiMessaggio(pulita, "bot");
         parla(pulita);
       } catch (err) {
-        faceEl.innerText = "[ X  _  X ] ERRORE RETE";
-        aggiungiMessaggio("Errore di connessione: controlla internet.", "sys");
+        faceEl.innerText = "[ X  _  X ] ERRORE API";
+        aggiungiMessaggio("Errore: " + err.message + " (controlla la chiave API in alto).", "sys");
+      }
+    }
+
+    function inviaTesto() {
+      const inp = document.getElementById("text-input");
+      const val = inp.value;
+      inp.value = "";
+      inviaDomanda(val);
+    }
+
+    let recognition = null;
+    if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SR();
+      recognition.lang = "it-IT";
+      } catch (err) {
+        faceEl.innerText = "[ X  _  X ] ERRORE API";
+        aggiungiMessaggio("Errore: " + err.message + " (controlla la chiave API in alto).", "sys");
       }
     }
 
@@ -186,7 +225,7 @@
       try { recognition.start(); } catch (e) { recognition.stop(); }
     }
 
-    aggiungiMessaggio("Ciao Aaron Grassi! Sono Marlon, ora anche sul tuo telefono. Tocca il microfono o scrivimi!", "bot");
+    aggiungiMessaggio("Ciao Aaron Grassi! Tocca '🔑 API KEY' in alto per inserire la tua chiave Groq, poi scrivimi o parlami!", "bot");
   </script>
 </body>
 </html>
