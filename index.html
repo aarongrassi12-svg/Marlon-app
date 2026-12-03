@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050a05" />
+  <link rel="manifest" href="manifest.json" />
+  <title>MARLON OS Mobile</title>
+  <style>
+    :root { --bg: #050a05; --panel: #0a140a; --green: #00ff66; --dark: #008833; --cyan: #00e5ff; --yellow: #ffd600; --red: #ff3d00; }
+    * { box-sizing: border-box; font-family: 'Courier New', monospace; }
+    body { margin: 0; background: var(--bg); color: var(--green); display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+    header { padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--dark); display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 2px; }
+    .badge { font-size: 0.75rem; padding: 3px 8px; border: 1px solid var(--green); border-radius: 4px; color: var(--cyan); }
+    #face-box { text-align: center; padding: 10px; background: #071007; border-bottom: 1px solid #0f290f; font-weight: bold; font-size: 1.1rem; color: var(--cyan); letter-spacing: 2px; }
+    #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 10px 12px; border-radius: 8px; max-width: 85%; line-height: 1.4; font-size: 0.95rem; word-wrap: break-word; }
+    .user { align-self: flex-end; background: #002b36; color: var(--cyan); border: 1px solid #006064; }
+    .bot { align-self: flex-start; background: #0a1f0a; color: var(--green); border: 1px solid var(--dark); }
+    .sys { align-self: center; font-size: 0.8rem; color: var(--yellow); text-align: center; }
+    #controls { padding: 10px; background: var(--panel); border-top: 1px solid var(--dark); display: flex; gap: 8px; align-items: center; }
+    input[type="text"] { flex: 1; background: #020502; border: 1px solid var(--dark); color: var(--green); padding: 10px; border-radius: 6px; font-size: 1rem; outline: none; }
+    button { background: #0d260d; color: var(--green); border: 1px solid var(--green); padding: 10px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    button:active { background: var(--green); color: #000; }
+    #mic-btn.listening { background: var(--red); color: #fff; border-color: var(--red); animation: pulse 1s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    #mem-bar { padding: 6px 14px; background: #030703; border-top: 1px solid #0f290f; display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--dark); }
+    .link-btn { background: none; border: none; color: var(--yellow); text-decoration: underline; padding: 0; font-size: 0.75rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MARLON OS v2.0</h1>
+    <span class="badge" id="status-badge">ONLINE 4G/WiFi</span>
+  </header>
+  <div id="face-box">[ O  o  O ] PRONTO</div>
+  <div id="chat"></div>
+  <div id="mem-bar">
+    <span id="mem-count">Memoria: 0 ricordi</span>
+    <div>
+      <button class="link-btn" onclick="mostraMemoria()">Vedi ricordi</button> |
+      <button class="link-btn" onclick="cancellaMemoria()">Cancella</button>
+    </div>
+  </div>
+  <div id="controls">
+    <button id="mic-btn" onclick="toggleMic()">🎤</button>
+    <input type="text" id="text-input" placeholder="Scrivi o parla a Marlon..." onkeydown="if(event.key==='Enter') inviaTesto()" />
+    <button onclick="inviaTesto()">INVIA</button>
+  </div>
+
+  <script>
+    const API_KEY = "gsk_eYUrZhmDhOlOk6T04gFf" + "WGdyb3FYPR85jhGjMnhC22FGOLUlpIir";
+    const MODELLO = "openai/gpt-oss-20b";
+    let cronologia = [];
+    let memoria = JSON.parse(localStorage.getItem("memoria_marlon") || "[]");
+    const chatEl = document.getElementById("chat");
+    const faceEl = document.getElementById("face-box");
+    const micBtn = document.getElementById("mic-btn");
+
+    function aggiornaContatoreMemoria() {
+      document.getElementById("mem-count").innerText = `Memoria: ${memoria.length} ricordi`;
+    }
+    aggiornaContatoreMemoria();
+
+    function aggiungiMessaggio(testo, classe) {
+      const div = document.createElement("div");
+      div.className = `msg ${classe}`;
+      div.innerText = testo;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function mostraMemoria() {
+      if (memoria.length === 0) return aggiungiMessaggio("Nessun ricordo salvato finora.", "sys");
+      aggiungiMessaggio("RICORDI SALVATI:\n• " + memoria.join("\n• "), "sys");
+    }
+
+    function cancellaMemoria() {
+      memoria = [];
+      localStorage.setItem("memoria_marlon", "[]");
+      aggiornaContatoreMemoria();
+      aggiungiMessaggio("Memoria permanente svuotata!", "sys");
+    }
+
+    function parla(testo) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(testo.replace(/Aaron/g, "Àron"));
+      u.lang = "it-IT";
+      u.rate = 1.08;
+      u.pitch = 0.92;
+      const facce = ["[ O  o  O ] PARLO...", "[ o  -  o ] PARLO...", "[ ^  O  ^ ] PARLO...", "[ o  =  o ] PARLO..."];
+      let idx = 0;
+      const timer = setInterval(() => { faceEl.innerText = facce[idx++ % 4]; }, 160);
+      u.onend = () => { clearInterval(timer); faceEl.innerText = "[ O  o  O ] PRONTO"; };
+      u.onerror = () => { clearInterval(timer); faceEl.innerText = "[ O  o  O ] PRONTO"; };
+      window.speechSynthesis.speak(u);
+    }
+
+    async function estraiRicordo(frase) {
+      try {
+        const res = await fetch("https://groq.com", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: MODELLO,
+            messages: [
+              { role: "system", content: "Analizza la frase di Aaron Grassi. Se contiene un dato personale da ricordare (età, gusti, scuola, lavoro, animali, amici, sport, progetti), scrivilo in UNA frase breve in terza persona (es. 'Aaron ha 16 anni'). Altrimenti rispondi SOLO: NULLA" },
+              { role: "user", content: frase }
+            ]
+          })
+        });
+        const data = await res.json();
+        const fatto = data.choices[0].message.content.trim().replace(/\*/g, "");
+        if (fatto && !fatto.toUpperCase().includes("NULLA") && fatto.length < 140 && !memoria.includes(fatto)) {
+          memoria.push(fatto);
+          localStorage.setItem("memoria_marlon", JSON.stringify(memoria.slice(-40)));
+          aggiornaContatoreMemoria();
+          aggiungiMessaggio(`[MEMORIA] Salvato: ${fatto}`, "sys");
+        }
+      } catch (e) {}
+    }
+
+    async function inviaDomanda(domanda) {
+      if (!domanda.trim()) return;
+      aggiungiMessaggio(domanda, "user");
+      faceEl.innerText = "[ ?  _  ? ] PENSO...";
+      estraiRicordo(domanda);
+
+      const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+      const dataOggi = new Date().toLocaleDateString("it-IT");
+      const bloccoMem = memoria.length ? `\nMEMORIA PERMANENTE SU AARON: ${memoria.join("; ")}` : "";
+
+      cronologia.push({ role: "user", content: domanda });
+      if (cronologia.length > 8) cronologia = cronologia.slice(-8);
+
+      try {
+        const res = await fetch("https://groq.com", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: MODELLO,
+            messages: [
+              { role: "system", content: `Ti chiami Marlon e sei il robot personale di Aaron Grassi, ora sul suo telefono. Oggi è il ${dataOggi} e sono le ${ora}.${bloccoMem}\nRISPONDI SEMPRE E SOLO IN ITALIANO (mai in inglese!). Parla al maschile, chiama spesso Aaron per nome, usa massimo due frasi brevi e inizia SEMPRE con un solo tag tra [ARRABBIATO], [FELICE], [TRISTE], [CURIOSO] o [SERIO].` },
+              ...cronologia
+            ]
+          })
+        });
+        const data = await res.json();
+        let risposta = data.choices[0].message.content.replace(/\*/g, "");
+        cronologia.push({ role: "assistant", content: risposta });
+        const pulita = risposta.replace(/\[.*?\]/g, "").trim();
+        aggiungiMessaggio(pulita, "bot");
+        parla(pulita);
+      } catch (err) {
+        faceEl.innerText = "[ X  _  X ] ERRORE RETE";
+        aggiungiMessaggio("Errore di connessione: controlla internet.", "sys");
+      }
+    }
+
+    function inviaTesto() {
+      const inp = document.getElementById("text-input");
+      const val = inp.value;
+      inp.value = "";
+      inviaDomanda(val);
+    }
+
+    let recognition = null;
+    if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SR();
+      recognition.lang = "it-IT";
+      recognition.interimResults = false;
+      recognition.onstart = () => { micBtn.classList.add("listening"); faceEl.innerText = "[ ((( ASCOLTO ))) ]"; };
+      recognition.onend = () => { micBtn.classList.remove("listening"); faceEl.innerText = "[ O  o  O ] PRONTO"; };
+      recognition.onresult = (e) => { inviaDomanda(e.results[0][0].transcript); };
+    }
+
+    function toggleMic() {
+      if (!recognition) return alert("Microfono vocale non supportato su questo browser.");
+      try { recognition.start(); } catch (e) { recognition.stop(); }
+    }
+
+    aggiungiMessaggio("Ciao Aaron Grassi! Sono Marlon, ora anche sul tuo telefono. Tocca il microfono o scrivimi!", "bot");
+  </script>
+</body>
+</html>

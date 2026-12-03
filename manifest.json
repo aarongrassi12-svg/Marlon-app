@@ -1,0 +1,15 @@
+{
+  "name": "Marlon OS Mobile",
+  "short_name": "Marlon",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050a05",
+  "theme_color": "#050a05",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
