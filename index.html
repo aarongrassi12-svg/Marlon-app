@@ -31,7 +31,7 @@
 </head>
 <body>
   <header>
-    <h1>MARLON OS v2.0</h1>
+    <h1>MARLON OS v2.1</h1>
     <span class="badge" id="status-badge">ONLINE 4G/WiFi</span>
   </header>
   <div id="face-box">[ O  o  O ] PRONTO</div>
@@ -50,6 +50,10 @@
   </div>
 
   <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
     const API_KEY = "gsk_eYUrZhmDhOlOk6T04gFf" + "WGdyb3FYPR85jhGjMnhC22FGOLUlpIir";
     const MODELLO = "openai/gpt-oss-20b";
     let cronologia = [];
