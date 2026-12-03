@@ -31,8 +31,8 @@
 </head>
 <body>
   <header>
-    <h1>MARLON OS v2.6</h1>
-    <span class="badge">CLOUD AI 4G/WiFi</span>
+    <h1>MARLON OS v2.7</h1>
+    <span class="badge">DIRECT LINK 4G/WiFi</span>
   </header>
   <div id="face-box">[ O  o  O ] PRONTO</div>
   <div id="chat"></div>
@@ -106,9 +106,8 @@
       aggiungiMessaggio(domanda, "user");
       faceEl.innerText = "[ ?  _  ? ] PENSO...";
 
-      // Salvataggio automatico se contiene parole chiave personali o "ricordati che"
       const low = domanda.toLowerCase();
-      if (low.startsWith("ricordati che ") || low.startsWith("ricorda che ") || low.includes("ho ") && low.includes(" anni") || low.includes("mi piace ") || low.includes("il mio ")) {
+      if (low.startsWith("ricordati che ") || low.startsWith("ricorda che ") || (low.includes("ho ") && low.includes(" anni")) || low.includes("mi piace ") || low.includes("il mio ")) {
         const fatto = domanda.replace(/^(ricordati che|ricorda che)/i, "").trim();
         if (fatto.length > 3 && !memoria.includes(fatto)) {
           memoria.push(fatto);
@@ -120,32 +119,24 @@
 
       const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
       const dataOggi = new Date().toLocaleDateString("it-IT");
-      const bloccoMem = memoria.length ? " Ricordi permanenti su Aaron: " + memoria.join("; ") + "." : "";
+      const bloccoMem = memoria.length ? " Ricordi su Aaron: " + memoria.join("; ") + "." : "";
+      const contesto = cronologia.length ? " Ultime battute: " + cronologia.join(" | ") + "." : "";
 
-      cronologia.push({ role: "user", content: domanda });
-      if (cronologia.length > 6) cronologia = cronologia.slice(-6);
+      const promptCompleto = "Sei Marlon, il robot personale da scrivania di Aaron Grassi (ora sul suo telefono). Oggi è il " + dataOggi + " e sono le " + ora + "." + bloccoMem + contesto + " Rispondi in italiano al maschile, chiama Aaron per nome, usa massimo due frasi brevi e simpatiche. Aaron dice: " + domanda;
 
       try {
-        const res = await fetch("https://pollinations.ai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: [
-              { role: "system", content: "Ti chiami Marlon e sei il robot personale da scrivania di Aaron Grassi, ora sul suo telefono. Oggi è il " + dataOggi + " e sono le " + ora + "." + bloccoMem + " RISPONDI SEMPRE E SOLO IN ITALIANO (mai in inglese!). Parla al maschile, chiama spesso Aaron per nome e usa massimo due frasi brevi e simpatiche." },
-              ...cronologia
-            ],
-            model: "openai"
-          })
-        });
-        if (!res.ok) throw new Error("Server occupato (" + res.status + ")");
+        const url = "https://pollinations.ai" + encodeURIComponent(promptCompleto);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
         let risposta = (await res.text()).replace(/\*/g, "").replace(/\[.*?\]/g, "").trim();
-        cronologia.push({ role: "assistant", content: risposta });
+        cronologia.push("Aaron: " + domanda + " -> Marlon: " + risposta);
+        if (cronologia.length > 3) cronologia = cronologia.slice(-3);
         aggiungiMessaggio(risposta, "bot");
         faceEl.innerText = "[ O  o  O ] PRONTO";
         parla(risposta);
       } catch (err) {
-        faceEl.innerText = "[ X  _  X ] ERRORE RETE";
-        aggiungiMessaggio("Errore: " + err.message, "sys");
+        faceEl.innerText = "[ X  _  X ] ERRORE";
+        aggiungiMessaggio("Dettaglio: " + err.message, "sys");
       }
     }
 
@@ -172,7 +163,7 @@
       try { recognition.start(); } catch (e) { recognition.stop(); }
     }
 
-    aggiungiMessaggio("Ciao Aaron Grassi! Marlon v2.6 è online senza chiavi API: scrivimi o parla!", "bot");
+    aggiungiMessaggio("Ciao Aaron Grassi! Marlon v2.7 è pronto: scrivimi o parla!", "bot");
   </script>
 </body>
 </html>
